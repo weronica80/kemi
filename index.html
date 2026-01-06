@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sagan om Kemiska Beräkningar: De Tre Vännerna</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'parchment': '#fdf6e3',
+                        'ink': '#2c2c2c',
+                        'gold-accent': '#d4a017',
+                        'magic-blue': '#268bd2',
+                        'soft-green': '#859900',
+                        'warm-stone': '#eec',
+                    },
+                    fontFamily: {
+                        'serif': ['Lora', 'serif'],
+                        'sans': ['Noto Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #fdf6e3; /* Parchment color */
+            color: #2c2c2c;
+        }
+        .triangle-container {
+            position: relative;
+            width: 300px;
+            height: 260px;
+            margin: 0 auto;
+        }
+        .triangle-part {
+            position: absolute;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.5rem;
+            color: white;
+            border: 2px solid #fdf6e3;
+        }
+        .triangle-top {
+            top: 0;
+            left: 75px;
+            width: 150px;
+            height: 100px;
+            background-color: #cb4b16; /* Orange/Red */
+            clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+            padding-top: 40px; 
+            align-items: flex-end;
+        }
+        .triangle-left {
+            bottom: 0;
+            left: 0;
+            width: 150px;
+            height: 100px;
+            background-color: #268bd2; /* Blue */
+            clip-path: polygon(0% 0%, 100% 0%, 50% 100%, 0% 100%); /* Rectangle-ish for bottom base */
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 0% 100%); /* Simple rect */
+            /* Let's use simple boxes for the bottom to make click areas easier */
+        }
+        
+        /* CSS Trick for Triangle Layout */
+        .tri-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 300px;
+            margin: auto;
+        }
+        .tri-top {
+            width: 0; 
+            height: 0; 
+            border-left: 100px solid transparent;
+            border-right: 100px solid transparent;
+            border-bottom: 120px solid #d33682; /* Pink/Magenta for Mass */
+            position: relative;
+            cursor: pointer;
+            transition: opacity 0.3s;
+        }
+        .tri-top:hover { opacity: 0.8; }
+        .tri-top::after {
+            content: "m";
+            position: absolute;
+            top: 60px;
+            left: -15px;
+            font-size: 2rem;
+            color: white;
+            font-family: 'Lora', serif;
+        }
+
+        .tri-base {
+            display: flex;
+            width: 200px;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+        .tri-box {
+            width: 95px;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: transform 0.2s;
+            font-family: 'Lora', serif;
+        }
+        .tri-box:hover { transform: scale(1.05); }
+        .box-M { background-color: #2aa198; } /* Cyan */
+        .box-n { background-color: #859900; } /* Green */
+
+        .card-flip {
+            perspective: 1000px;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .card-flip:hover .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .card-back {
+            background-color: #eee8d5;
+            color: #2c2c2c;
+            transform: rotateY(180deg);
+        }
+
+        /* Chart container constraint */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            height: 300px;
+            margin: 0 auto;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.8s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+<!-- Chosen Palette: Parchment/Solarized Light (Warm neutral background #fdf6e3 with accents: Magenta #d33682, Cyan #2aa198, Green #859900 for the variables m, M, n) -->
+<!-- Application Structure Plan:
+    1. Introduction (Story Mode): Sets the scene with Alex and Professor Mol.
+    2. The Three Concepts (Interactive Cards): Explains Quantity vs Number vs Unit. Users hover to reveal definitions.
+    3. Meet the Variables (Dashboard): Detailed view of m, n, and M with a comparative chart to visualize Molar Mass differences.
+    4. The Golden Triangle (Interactive Tool): Users click parts of the triangle to see the rearranged formula.
+    5. The Lab (Calculator): A functional tool where users can input values to solve "Alex's First Calculation" and try their own.
+    6. Summary: A clear table of definitions.
+    Rationale: This structure moves from narrative hook -> conceptual understanding -> visual relationship -> practical application, mirroring the pedagogical flow of the source text.
+-->
+<!-- Visualization & Content Choices:
+    1. Concept Cards (HTML/CSS): To separate the abstract definitions (Quantity, Number, Unit) cleanly.
+    2. Comparison Chart (Chart.js): To visually demonstrate "Molmassa" (M). Showing that 1 mol of H2O weighs differently than 1 mol of Au makes the concept of M concrete.
+    3. Interactive Triangle (HTML/CSS): The "Golden Triangle" is the core mnemonic. Making it clickable reinforces the algebraic manipulation (cover one, see the others).
+    4. Calculator (JS): Direct manipulation of the variables allows users to "play" with the math without fear of explosion.
+    5. No SVG/Mermaid: All icons are Unicode or CSS shapes. Charts are Canvas.
+-->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="font-sans antialiased leading-relaxed">
+
+    <!-- Navigation / Header -->
+    <header class="bg-stone-200 border-b-4 border-gold-accent sticky top-0 z-50 shadow-md">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <h1 class="text-2xl font-serif font-bold text-ink">⚗️ Laboratoriet</h1>
+            <nav class="hidden md:flex space-x-6 text-sm font-semibold text-stone-600">
+                <a href="#intro" class="hover:text-gold-accent transition">Sagan</a>
+                <a href="#concepts" class="hover:text-gold-accent transition">Tre Vänner</a>
+                <a href="#variables" class="hover:text-gold-accent transition">Karaktärerna</a>
+                <a href="#triangle" class="hover:text-gold-accent transition">Triangeln</a>
+                <a href="#lab" class="hover:text-gold-accent transition">Beräkna</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8 space-y-16 max-w-5xl">
+
+        <!-- 1. INTRO SECTION -->
+        <section id="intro" class="text-center space-y-6 fade-in">
+            <h2 class="text-4xl md:text-5xl font-serif text-ink mb-4">Sagan om Kemiska Beräkningar</h2>
+            <p class="text-xl text-stone-600 max-w-3xl mx-auto italic">
+                "Du blandar, men du förstår inte språket," sa Professor Mol.
+            </p>
+            <div class="bg-white p-6 rounded-lg shadow-lg border-l-4 border-magic-blue text-left max-w-3xl mx-auto">
+                <p class="mb-4">
+                    Välkommen till det tysta laboratoriet. Här möter vi lärlingen <strong>Alex</strong> som kämpar med sina recept.
+                    För att lyckas med kemi måste man förstå de tre oskiljaktiga vännerna. Utan dem blir det bara en illaluktande sörja.
+                </p>
+                <p class="font-semibold text-magic-blue">
+                    Scrolla ner för att lära dig kemins hemliga språk.
+                </p>
+            </div>
+        </section>
+
+        <!-- 2. CONCEPT CARDS -->
+        <section id="concepts" class="space-y-8">
+            <div class="text-center">
+                <span class="text-sm font-bold tracking-widest text-stone-500 uppercase">Grunderna</span>
+                <h3 class="text-3xl font-serif mt-2">Kapitel 1: De Tre Vännerna</h3>
+                <p class="text-stone-600 mt-2 max-w-2xl mx-auto">
+                    Professor Mol ritade en ekvation: <strong>Storhet = Mätetal · Enhet</strong>. <br>
+                    Håll muspekaren över (eller klicka på) korten för att se vad de betyder.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Card 1: Storhet -->
+                <div class="card-flip h-64 cursor-pointer group">
+                    <div class="card-inner shadow-xl">
+                        <div class="card-front bg-white border-2 border-stone-200">
+                            <div class="text-4xl mb-4">📏</div>
+                            <h4 class="text-2xl font-bold font-serif text-ink">Storhet</h4>
+                            <p class="text-sm text-stone-500 mt-2">Vem är det?</p>
+                        </div>
+                        <div class="card-back border-2 border-stone-300">
+                            <h4 class="text-xl font-bold text-ink mb-2">Identiteten</h4>
+                            <p class="text-sm leading-relaxed">
+                                Det är <em>vad</em> vi mäter. T.ex. Massa, Längd eller Volym.<br><br>
+                                <strong>Symbol:</strong> Kursiva bokstäver.<br>
+                                <em>m, V, t</em>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Mätetal -->
+                <div class="card-flip h-64 cursor-pointer group">
+                    <div class="card-inner shadow-xl">
+                        <div class="card-front bg-white border-2 border-stone-200">
+                            <div class="text-4xl mb-4">🔢</div>
+                            <h4 class="text-2xl font-bold font-serif text-ink">Mätetal</h4>
+                            <p class="text-sm text-stone-500 mt-2">Hur mycket?</p>
+                        </div>
+                        <div class="card-back border-2 border-stone-300">
+                            <h4 class="text-xl font-bold text-ink mb-2">Bara en siffra</h4>
+                            <p class="text-sm leading-relaxed">
+                                Den är naken och ensam. Berättar kvantiteten men saknar mening utan sina vänner.<br><br>
+                                <em>5, 100, 3.14</em>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 3: Enhet -->
+                <div class="card-flip h-64 cursor-pointer group">
+                    <div class="card-inner shadow-xl">
+                        <div class="card-front bg-white border-2 border-stone-200">
+                            <div class="text-4xl mb-4">👕</div>
+                            <h4 class="text-2xl font-bold font-serif text-ink">Enhet</h4>
+                            <p class="text-sm text-stone-500 mt-2">Kläderna</p>
+                        </div>
+                        <div class="card-back border-2 border-stone-300">
+                            <h4 class="text-xl font-bold text-ink mb-2">Efternamnet</h4>
+                            <p class="text-sm leading-relaxed">
+                                Kläderna som siffran tar på sig. Berättar vad siffran gör.<br><br>
+                                <strong>Regel:</strong> Raka bokstäver.<br>
+                                <em>g, mol, dm³</em>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-stone-100 p-4 rounded text-center font-mono text-sm text-stone-700">
+                Exempel: <em>m</em> = 5 g (Storhet = Mätetal · Enhet)
+            </div>
+        </section>
+
+        <!-- 3. VARIABLES & CHART SECTION -->
+        <section id="variables" class="bg-white rounded-xl shadow-lg p-6 md:p-10 border-t-4 border-soft-green">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                <div class="space-y-6">
+                    <div>
+                        <span class="text-sm font-bold tracking-widest text-soft-green uppercase">Karaktärerna</span>
+                        <h3 class="text-3xl font-serif mt-2">Möte i Labbet</h3>
+                        <p class="text-stone-600 mt-4">
+                            För att Alex ska lyckas måste han känna de tre huvudrollerna. Klicka på flikarna för att läsa om dem.
+                        </p>
+                    </div>
+
+                    <!-- Tabs for Variables -->
+                    <div class="flex space-x-2 border-b border-stone-200">
+                        <button onclick="showVar('mass')" id="btn-mass" class="px-4 py-2 font-bold text-stone-600 border-b-2 border-transparent hover:text-ink transition active-tab">Massa (m)</button>
+                        <button onclick="showVar('amount')" id="btn-amount" class="px-4 py-2 font-bold text-stone-600 border-b-2 border-transparent hover:text-ink transition">Substansmängd (n)</button>
+                        <button onclick="showVar('molar')" id="btn-molar" class="px-4 py-2 font-bold text-stone-600 border-b-2 border-transparent hover:text-ink transition">Molmassa (M)</button>
+                    </div>
+
+                    <div id="content-mass" class="var-content fade-in">
+                        <h4 class="text-xl font-bold text-ink mb-2">⚖️ Den Tunga Massan (m)</h4>
+                        <p class="text-stone-700 mb-4">
+                            Detta är vad vi väger på vågen. I fysik gillar man kilogram, men vi kemister jobbar med små saker, så vi älskar <strong>gram</strong>.
+                        </p>
+                        <ul class="list-disc list-inside text-sm text-stone-600 bg-stone-50 p-4 rounded">
+                            <li><strong>Symbol:</strong> <em>m</em></li>
+                            <li><strong>Enhet:</strong> gram (g)</li>
+                            <li><strong>Verktyg:</strong> Våg</li>
+                        </ul>
+                    </div>
+
+                    <div id="content-amount" class="var-content hidden fade-in">
+                        <h4 class="text-xl font-bold text-ink mb-2">📦 Det Enorma Antalet (n)</h4>
+                        <p class="text-stone-700 mb-4">
+                            Atomer är för små för att räknas en och en. Vi använder en "dussin-enhet" som kallas <strong>Mol</strong>. 1 mol är ca 6,022 · 10²³ stycken atomer.
+                        </p>
+                        <ul class="list-disc list-inside text-sm text-stone-600 bg-stone-50 p-4 rounded">
+                            <li><strong>Symbol:</strong> <em>n</em></li>
+                            <li><strong>Enhet:</strong> mol (mol)</li>
+                            <li><strong>Definition:</strong> Antal partiklar (kemi-buntar)</li>
+                        </ul>
+                    </div>
+
+                    <div id="content-molar" class="var-content hidden fade-in">
+                        <h4 class="text-xl font-bold text-ink mb-2">🌉 Brobyggaren (M)</h4>
+                        <p class="text-stone-700 mb-4">
+                            Tolken som översätter mellan gram och mol. Den berättar hur mycket <strong>en enda mol</strong> väger. Varje grundämne har sin egen vikt i periodiska systemet.
+                        </p>
+                        <ul class="list-disc list-inside text-sm text-stone-600 bg-stone-50 p-4 rounded">
+                            <li><strong>Symbol:</strong> <em>M</em></li>
+                            <li><strong>Enhet:</strong> gram per mol (g/mol)</li>
+                            <li><strong>Källa:</strong> Periodiska systemet</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Visualization Column -->
+                <div class="flex flex-col justify-center items-center bg-stone-50 rounded-lg p-4">
+                    <h4 class="text-lg font-serif font-bold text-stone-700 mb-2">Varför är M viktigt?</h4>
+                    <p class="text-xs text-stone-500 mb-4 text-center max-w-xs">
+                        Här ser du massan av <strong>exakt 1 mol</strong> av olika ämnen. Även om antalet atomer är detsamma (1 mol), väger de olika mycket!
+                    </p>
+                    <div class="chart-container">
+                        <canvas id="molarChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. THE GOLDEN TRIANGLE -->
+        <section id="triangle" class="text-center space-y-8 py-10">
+            <div>
+                <span class="text-sm font-bold tracking-widest text-pink-600 uppercase">Formeln</span>
+                <h3 class="text-3xl font-serif mt-2">Kapitel 5: Den Gyllene Triangeln</h3>
+                <p class="text-stone-600 mt-2 max-w-xl mx-auto">
+                    Klicka på den bokstav du vill räkna ut (hålla för) för att se formeln!
+                </p>
+            </div>
+
+            <!-- Interactive CSS Triangle -->
+            <div class="tri-wrapper select-none">
+                <!-- Top: Mass -->
+                <div class="tri-top shadow-lg" onclick="setFormula('m')"></div>
+                <!-- Base -->
+                <div class="tri-base">
+                    <!-- Left: Molar Mass -->
+                    <div class="tri-box box-M shadow-lg" onclick="setFormula('M')">M</div>
+                    <!-- Right: Amount -->
+                    <div class="tri-box box-n shadow-lg" onclick="setFormula('n')">n</div>
+                </div>
+            </div>
+
+            <!-- Dynamic Formula Output -->
+            <div id="formula-display" class="bg-ink text-white p-6 rounded-lg max-w-md mx-auto shadow-2xl transition-all duration-300">
+                <p class="text-sm text-stone-400 mb-2 uppercase tracking-wide">Du vill räkna ut:</p>
+                <h4 id="calc-target" class="text-3xl font-bold font-serif mb-4 text-pink-400">Substansmängd (n)</h4>
+                <div class="text-2xl font-mono bg-stone-800 p-3 rounded border border-stone-600">
+                    <span id="calc-formula">n = m / M</span>
+                </div>
+                <p id="calc-desc" class="text-stone-400 mt-4 text-sm italic">
+                    "Håll för n, så ser du m delat med M."
+                </p>
+            </div>
+        </section>
+
+        <!-- 5. CALCULATOR / LAB -->
+        <section id="lab" class="bg-white rounded-xl shadow-lg border-t-4 border-gold-accent overflow-hidden">
+            <div class="p-6 md:p-10 bg-stone-50 border-b border-stone-200">
+                <h3 class="text-3xl font-serif text-ink">Alex Första Beräkning</h3>
+                <p class="text-stone-600 mt-2">
+                    Hjälp Alex att räkna. Prova att ändra värdena nedan för att se hur sambandet fungerar.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2">
+                <!-- Inputs -->
+                <div class="p-8 space-y-6">
+                    <h4 class="font-bold text-stone-700 uppercase text-sm tracking-wider mb-4">Dina Ingredienser</h4>
+                    
+                    <div>
+                        <label class="block text-sm font-bold text-stone-600 mb-1">Massa (m) <span class="text-xs font-normal text-stone-400">i gram</span></label>
+                        <div class="flex items-center">
+                            <input type="number" id="input-m" value="18" class="w-full p-3 border border-stone-300 rounded-l focus:outline-none focus:border-gold-accent font-mono text-lg" oninput="calculateLab()">
+                            <span class="bg-stone-200 p-3 border border-l-0 border-stone-300 rounded-r text-stone-600 font-mono">g</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-stone-600 mb-1">Molmassa (M) <span class="text-xs font-normal text-stone-400">g/mol</span></label>
+                        <select id="input-M-preset" class="w-full p-2 mb-2 border border-stone-300 rounded text-sm bg-white" onchange="updateMolarInput()">
+                            <option value="18.02">Vatten (H2O) - 18.02 g/mol</option>
+                            <option value="12.01">Kol (C) - 12.01 g/mol</option>
+                            <option value="58.44">Bordsalt (NaCl) - 58.44 g/mol</option>
+                            <option value="196.97">Guld (Au) - 196.97 g/mol</option>
+                            <option value="342.3">Socker (Sackaros) - 342.3 g/mol</option>
+                            <option value="custom">Annat...</option>
+                        </select>
+                        <div class="flex items-center">
+                            <input type="number" id="input-M" value="18.02" class="w-full p-3 border border-stone-300 rounded-l focus:outline-none focus:border-gold-accent font-mono text-lg" oninput="calculateLab()">
+                            <span class="bg-stone-200 p-3 border border-l-0 border-stone-300 rounded-r text-stone-600 font-mono">g/mol</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results -->
+                <div class="bg-ink p-8 flex flex-col justify-center items-center text-center text-white relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-pink-500 via-green-500 to-cyan-500"></div>
+                    
+                    <p class="text-stone-400 uppercase tracking-widest text-xs mb-4">Resultat: Substansmängd</p>
+                    
+                    <div class="relative z-10">
+                        <span id="result-n" class="text-6xl font-bold font-mono text-gold-accent">1.00</span>
+                        <span class="text-xl text-stone-400 ml-2">mol</span>
+                    </div>
+
+                    <p id="lab-comment" class="mt-6 text-sm italic text-stone-300 max-w-xs">
+                        "Perfekt! Du har precis 1 mol. Det är en hel hög med atomer!"
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. SUMMARY TABLE -->
+        <section class="py-6">
+            <h3 class="text-2xl font-serif text-ink mb-6 text-center">Sammanfattning för Lärlingen</h3>
+            <div class="overflow-x-auto shadow-md rounded-lg">
+                <table class="w-full text-sm text-left text-stone-600">
+                    <thead class="text-xs text-stone-700 uppercase bg-stone-200">
+                        <tr>
+                            <th scope="col" class="px-6 py-3">Begrepp</th>
+                            <th scope="col" class="px-6 py-3">Storhet (Symbol)</th>
+                            <th scope="col" class="px-6 py-3">Enhet</th>
+                            <th scope="col" class="px-6 py-3">Vad det är</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white">
+                        <tr class="border-b hover:bg-stone-50">
+                            <td class="px-6 py-4 font-bold text-ink">Massa</td>
+                            <td class="px-6 py-4 font-mono italic">m</td>
+                            <td class="px-6 py-4">gram (g)</td>
+                            <td class="px-6 py-4">Vad något väger på en våg.</td>
+                        </tr>
+                        <tr class="border-b hover:bg-stone-50 bg-stone-50">
+                            <td class="px-6 py-4 font-bold text-ink">Substansmängd</td>
+                            <td class="px-6 py-4 font-mono italic">n</td>
+                            <td class="px-6 py-4">mol (mol)</td>
+                            <td class="px-6 py-4">"Antalet" stycken (i kemist-buntar).</td>
+                        </tr>
+                        <tr class="border-b hover:bg-stone-50">
+                            <td class="px-6 py-4 font-bold text-ink">Molmassa</td>
+                            <td class="px-6 py-4 font-mono italic">M</td>
+                            <td class="px-6 py-4">g/mol</td>
+                            <td class="px-6 py-4">Vad 1 mol väger. Bron mellan m och n.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-ink text-stone-400 py-8 mt-12 text-center text-sm">
+        <p>Baserad på "Sagan om Kemiska Beräkningar". Lycka till i labbet!</p>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- 1. STATE MANAGEMENT ---
+        const state = {
+            mass: 18,
+            molarMass: 18.02,
+            moles: 1.00,
+            activeTab: 'mass'
+        };
+
+        // --- 2. TABS LOGIC ---
+        function showVar(varName) {
+            // Update State
+            state.activeTab = varName;
+
+            // Hide all contents
+            document.querySelectorAll('.var-content').forEach(el => el.classList.add('hidden'));
+            // Remove active styles from buttons
+            document.querySelectorAll('button[id^="btn-"]').forEach(btn => {
+                btn.classList.remove('border-soft-green', 'text-ink');
+                btn.classList.add('border-transparent', 'text-stone-600');
+            });
+
+            // Show selected
+            document.getElementById(`content-${varName}`).classList.remove('hidden');
+            
+            // Style selected button
+            const activeBtn = document.getElementById(`btn-${varName}`);
+            activeBtn.classList.remove('border-transparent', 'text-stone-600');
+            activeBtn.classList.add('border-soft-green', 'text-ink');
+        }
+
+        // Initialize tabs
+        showVar('mass');
+
+
+        // --- 3. TRIANGLE LOGIC ---
+        function setFormula(target) {
+            const displayTarget = document.getElementById('calc-target');
+            const displayFormula = document.getElementById('calc-formula');
+            const displayDesc = document.getElementById('calc-desc');
+
+            // Reset Colors
+            displayTarget.classList.remove('text-pink-400', 'text-green-400', 'text-cyan-400');
+
+            if (target === 'm') {
+                displayTarget.textContent = 'Massa (m)';
+                displayTarget.classList.add('text-pink-400');
+                displayFormula.innerHTML = 'm = M &middot; n';
+                displayDesc.textContent = '"Håll för m (toppen), så ser du M och n bredvid varandra (gånger)."';
+            } else if (target === 'n') {
+                displayTarget.textContent = 'Substansmängd (n)';
+                displayTarget.classList.add('text-green-400');
+                displayFormula.innerHTML = 'n = m / M';
+                displayDesc.textContent = '"Håll för n (nere till höger), så ser du m över M (delat med)."';
+            } else if (target === 'M') {
+                displayTarget.textContent = 'Molmassa (M)';
+                displayTarget.classList.add('text-cyan-400');
+                displayFormula.innerHTML = 'M = m / n';
+                displayDesc.textContent = '"Håll för M (nere till vänster), så ser du m över n (delat med)."';
+            }
+        }
+        
+        // Initialize triangle with 'n' as in the story example
+        setFormula('n');
+
+
+        // --- 4. CALCULATOR LOGIC ---
+        function updateMolarInput() {
+            const select = document.getElementById('input-M-preset');
+            const input = document.getElementById('input-M');
+            if (select.value !== 'custom') {
+                input.value = select.value;
+                calculateLab();
+            } else {
+                input.value = '';
+                input.focus();
+            }
+        }
+
+        function calculateLab() {
+            const m = parseFloat(document.getElementById('input-m').value);
+            const M = parseFloat(document.getElementById('input-M').value);
+            const resultEl = document.getElementById('result-n');
+            const commentEl = document.getElementById('lab-comment');
+
+            if (isNaN(m) || isNaN(M) || M === 0) {
+                resultEl.textContent = "---";
+                commentEl.textContent = "Matar du in rätt siffror?";
+                return;
+            }
+
+            const n = m / M;
+            resultEl.textContent = n < 0.01 ? n.toExponential(2) : n.toFixed(2);
+
+            // Dynamic commentary based on result
+            if (n > 50) {
+                commentEl.textContent = "Wow! Det är en enorm mängd atomer!";
+            } else if (n > 1.1) {
+                commentEl.textContent = `Det är mer än en mol. Cirka ${n.toFixed(1)} gånger 6.022·10²³ partiklar.`;
+            } else if (n >= 0.9 && n <= 1.1) {
+                commentEl.textContent = "Perfekt! Du har ungefär 1 mol. Det är kemistens favoritantal.";
+            } else if (n < 0.1) {
+                commentEl.textContent = "En väldigt liten nypa atomer.";
+            } else {
+                commentEl.textContent = "En bra mängd för ett experiment.";
+            }
+        }
+
+
+        // --- 5. CHART INITIALIZATION (Chart.js) ---
+        document.addEventListener('DOMContentLoaded', function() {
+            const ctx = document.getElementById('molarChart').getContext('2d');
+            
+            // Comparison: Mass of 1 mol of various elements
+            const molarData = {
+                labels: ['Väte (H)', 'Kol (C)', 'Vatten (H2O)', 'Järn (Fe)', 'Guld (Au)'],
+                datasets: [{
+                    label: 'Vikt för 1 mol (g/mol)',
+                    data: [1.008, 12.01, 18.02, 55.85, 196.97],
+                    backgroundColor: [
+                        'rgba(200, 200, 200, 0.6)', // H - light
+                        'rgba(50, 50, 50, 0.6)',    // C - dark
+                        'rgba(38, 139, 210, 0.6)',  // H2O - blue
+                        'rgba(211, 54, 130, 0.6)',  // Fe - red
+                        'rgba(212, 160, 23, 0.6)'   // Au - gold
+                    ],
+                    borderColor: [
+                        'rgba(200, 200, 200, 1)',
+                        'rgba(50, 50, 50, 1)',
+                        'rgba(38, 139, 210, 1)',
+                        'rgba(211, 54, 130, 1)',
+                        'rgba(212, 160, 23, 1)'
+                    ],
+                    borderWidth: 1
+                }]
+            };
+
+            const chart = new Chart(ctx, {
+                type: 'bar',
+                data: molarData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Massa (gram)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `1 mol väger ${context.raw} g`;
+                                }
+                            }
+                        },
+                        title: {
+                            display: true,
+                            text: 'Hur tung är 1 mol?',
+                            font: {
+                                size: 16,
+                                family: "'Lora', serif"
+                            }
+                        }
+                    }
+                }
+            });
+        });
+
+    </script>
+</body>
+</html>
